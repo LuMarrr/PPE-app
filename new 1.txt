@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PPE Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <style id="app-style">
+    .sidebar {
+      min-height: calc(100vh - 4rem);
+    }
+    
+    .modal {
+      transition: opacity 0.3s ease;
+    }
+    
+    .modal-enter, .modal-leave {
+      opacity: 0;
+    }
+    
+    .modal-enter .modal-content, .modal-leave .modal-content {
+      transform: scale(0.95);
+    }
+    
+    .modal-content {
+      transition: transform 0.3s ease;
+    }
+    
+    /* Table styles */
+    .sortable-header {
+      cursor: pointer;
+    }
+    
+    .sortable-header:hover {
+      background-color: #f3f4f6;
+    }
+    
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 50;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    
+    .toast-enter, .toast-leave {
+      transform: translateY(-20px);
+      opacity: 0;
+    }
+    
+    /* Loading spinner */
+    .spinner {
+      border-top-color: #3498db;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Multi-select dropdown */
+    .multiselect-dropdown {
+      position: relative;
+    }
+    
+    .multiselect-items {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .distribution-summary {
+      border: 1px solid #e2e8f0;
+      border-radius: 0.5rem;
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+
+    /* Dark mode toggle */
+    .dark-mode-toggle {
+      position: fixed;
+      bottom: 1rem;
+      right: 1rem;
+      z-index: 40;
+    }
+  </style>
+</head>
+<body class="bg-gray-100">
+  <!-- Navigation Bar -->
+  <nav class="bg-blue-600 text-white p-4 shadow-md">
+    <div class="container mx-auto flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <i class="fas fa-shield-alt text-2xl"></i>
+        <h1 class="text-2xl font-bold">PPE Manager</h1>
+      </div>
+      <div class="flex items-center space-x-4">
+        <span id="current-date" class="hidden md:inline-block"></span>
+        <div class="relative">
+          <button id="user-menu-button" class="flex items-center space-x-2">
+            <i class="fas fa-user-circle text-xl"></i>
+            <span class="hidden md:inline-block">Admin User</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <div class="container mx-auto flex">
+    <!-- Sidebar -->
+    <div class="sidebar bg-white w-64 shadow-md p-4 hidden md:block">
+      <div class="py-4">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Navigation</h2>
+        <ul class="space-y-2">
+          <li>
+            <a href="javascript:void(0)" class="nav-link flex items-center p-2 text-gray-700 hover:bg-blue-100 rounded-md active-nav" data-page="dashboard">
+              <i class="fas fa-tachometer-alt w-6"></i>
+              <span>Dashboard</span>
+            </a>
+          </li>
+          <li>
+            <a href="javascript:void(0)" class="nav-link flex items-center p-2 text-gray-700 hover:bg-blue-100 rounded-md" data-page="inventory">
+              <i class="fas fa-boxes w-6"></i>
+              <span>Inventory</span>
+            </a>
+          </li>
+          <li>
+            <a href="javascript:void(0)" class="nav-link flex items-center p-2 text-gray-700 hover:bg-blue-100 rounded-md" data-page="employees">
+              <i class="fas fa-users w-6"></i>
+              <span>Employees</span>
+            </a>
+          </li>
+          <li>
+            <a href="javascript:void(0)" class="nav-link flex items-center p-2 text-gray-700 hover:bg-blue-100 rounded-md" data-page="distribution">
+              <i class="fas fa-hand-holding w-6"></i>
+              <span>Distribution</span>
+            </a>
+          </li>
+          <li>
+            <a href="javascript:void(0)" class="nav-link flex items-center p-2 text-gray-700 hover:bg-blue-100 rounded-md" data-page="notifications">
+              <i class="fas fa-bell w-6"></i>
+              <span>Notifications</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+      <div class="mt-8 pt-4 border-t">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Statistics</h2>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-gray-600">Total Items:</span>
+            <span class="font-semibold" id="stats-total-items">0</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-gray-600">Employees:</span>
+            <span class="font-semibold" id="stats-total-employees">0</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-gray-600">Distributions:</span>
+            <span class="font-semibold" id="stats-total-distributions">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Mobile navigation bar -->
+    <div class="fixed bottom-0 left-0 right-0 bg-white shadow-md p-2 md:hidden z-30">
+      <div class="flex justify-around">
+        <a href="javascript:void(0)" class="nav-link text-center text-gray-700 hover:text-blue-600 active-nav" data-page="dashboard">
+          <i class="fas fa-tachometer-alt text-lg"></i>
+          <span class="block text-xs">Dashboard</span>
+        </a>
+        <a href="javascript:void(0)" class="nav-link text-center text-gray-700 hover:text-blue-600" data-page="inventory">
+          <i class="fas fa-boxes text-lg"></i>
+          <span class="block text-xs">Inventory</span>
+        </a>
+        <a href="javascript:void(0)" class="nav-link text-center text-gray-700 hover:text-blue-600" data-page="employees">
+          <i class="fas fa-users text-lg"></i>
+          <span class="block text-xs">Employees</span>
+        </a>
+        <a href="javascript:void(0)" class="nav-link text-center text-gray-700 hover:text-blue-600" data-page="distribution">
+          <i class="fas fa-hand-holding text-lg"></i>
+          <span class="block text-xs">Distribute</span>
+        </a>
+        <a href="javascript:void(0)" class="nav-link text-center text-gray-700 hover:text-blue-600" data-page="notifications">
+          <i class="fas fa-bell text-lg"></i>
+          <span class="block text-xs">Notifications</span>
+        </a>
+      </div>
+    </div>
+    <!-- Main Content Area -->
+    <div class="flex-1 p-4 pb-16 md:p-6 md:pb-6">
+      <!-- Dashboard View -->
+      <div id="dashboard-page" class="page-content">
+        <h1 class="text-2xl font-bold mb-6">Dashboard</h1>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white p-4 rounded-lg shadow">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-semibold text-gray-700">Total Inventory Items</h3>
+              <i class="fas fa-boxes text-blue-500 text-2xl"></i>
+            </div>
+            <p class="text-3xl font-bold mt-2" id="dashboard-total-items">0</p>
+            <p class="text-sm text-gray-500 mt-1">Types of PPE in stock</p>
+          </div>
+          <div class="bg-white p-4 rounded-lg shadow">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-semibold text-gray-700">Low Stock Items</h3>
+              <i class="fas fa-exclamation-triangle text-yellow-500 text-2xl"></i>
+            </div>
+            <p class="text-3xl font-bold mt-2" id="dashboard-low-stock">0</p>
+            <p class="text-sm text-gray-500 mt-1">Items below threshold</p>
+          </div>
+          <div class="bg-white p-4 rounded-lg shadow">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-semibold text-gray-700">Recent Distributions</h3>
+              <i class="fas fa-hand-holding text-green-500 text-2xl"></i>
+            </div>
+            <p class="text-3xl font-bold mt-2" id="dashboard-recent-distributions">0</p>
+            <p class="text-sm text-gray-500 mt-1">In the last 7 days</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          <div class="bg-white p-4 rounded-lg shadow">
+            <h3 class="text-lg font-semibold text-gray-700 mb-4">Stock Levels</h3>
+            <div style="height: 300px;">
+              <canvas id="inventory-chart"></canvas>
+            </div>
+          </div>
+          <div class="bg-white p-4 rounded-lg shadow">
+            <h3 class="text-lg font-semibold text-gray-700 mb-4">Distribution by Department</h3>
+            <div style="height: 300px;">
+              <canvas id="distribution-chart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold text-gray-700">Recent Distributions</h3>
+            <button class="text-blue-600 hover:text-blue-800">
+              View All <i class="fas fa-arrow-right ml-1"></i>
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full bg-white">
+              <thead>
+                <tr>
+                  <th class="py-2 px-4 border-b text-left">Date</th>
+                  <th class="py-2 px-4 border-b text-left">Employee</th>
+                  <th class="py-2 px-4 border-b text-left">Department</th>
+                  <th class="py-2 px-4 border-b text-left">Items</th>
+                  <th class="py-2 px-4 border-b text-left">Quantity</th>
+                </tr>
+              </thead>
+              <tbody id="recent-distributions-table">
+                <tr>
+                  <td colspan="5" class="py-4 text-center text-gray-500">No recent distributions</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!-- Inventory Management Page -->
+      <div id="inventory-page" class="page-content hidden">
+        <div class="flex justify-between items-center mb-6">
+          <h1 class="text-2xl font-bold">Inventory Management</h1>
+          <button id="add-inventory-btn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md flex items-center">
+            <i class="fas fa-plus mr-2"></i> Add New Item
+          </button>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow mb-6">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i class="fas fa-search text-gray-400"></i>
+              </div>
+              <input id="inventory-search" type="text" class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Search items...">
+            </div>
+            <div>
+              <select id="inventory-filter-type" class="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                <option value="">Filter by Type</option>
+                <option value="Masks">Masks</option>
+                <option value="Gloves">Gloves</option>
+                <option value="Face Shields">Face Shields</option>
+                <option value="Goggles">Goggles</option>
+                <option value="Coveralls">Coveralls</option>
+                <option value="Respirators">Respirators</option>
+              </select>
+            </div>
+            <div>
+              <select id="inventory-filter-status" class="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                <option value="">Filter by Status</option>
+                <option value="low">Low Stock</option>
+                <option value="normal">Normal Stock</option>
+                <option value="high">High Stock</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="name">
+                    Name <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="type">
+                    Type <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="size">
+                    Size <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="gender">
+                    Gender <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="quantity">
+                    Quantity <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="threshold">
+                    Threshold <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="inventory-table-body" class="bg-white divide-y divide-gray-200">
+                <tr>
+                  <td colspan="8" class="px-6 py-4 text-center text-gray-500">
+                    No inventory items found
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!-- Employee Directory Page -->
+      <div id="employees-page" class="page-content hidden">
+        <div class="flex justify-between items-center mb-6">
+          <h1 class="text-2xl font-bold">Employee Directory</h1>
+          <div class="flex space-x-2">
+            <button id="bulk-upload-btn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md flex items-center">
+              <i class="fas fa-file-upload mr-2"></i> Bulk Upload
+            </button>
+            <button id="add-employee-btn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md flex items-center">
+              <i class="fas fa-plus mr-2"></i> Add New Employee
+            </button>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-lg shadow mb-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i class="fas fa-search text-gray-400"></i>
+              </div>
+              <input id="employee-search" type="text" class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Search employees...">
+            </div>
+            <div>
+              <select id="employee-filter-department" class="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                <option value="">Filter by Department</option>
+                <option value="Production">Production</option>
+                <option value="Maintenance">Maintenance</option>
+                <option value="Laboratory">Laboratory</option>
+                <option value="Warehouse">Warehouse</option>
+                <option value="Shipping">Shipping</option>
+                <option value="Administration">Administration</option>
+              </select>
+            </div>
+          </div>
+          <input type="file" id="csv-file-input" accept=".csv" class="hidden">
+        </div>
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="firstName">
+                    First Name <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="surname">
+                    Surname <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="department">
+                    Department <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="employeeNumber">
+                    Employee # <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="email">
+                    Email <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sortable-header" data-field="contactNumber">
+                    Contact Number <i class="fas fa-sort text-gray-400 ml-1"></i>
+                  </th>
+                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="employees-table-body" class="bg-white divide-y divide-gray-200">
+                <tr>
+                  <td colspan="7" class="px-6 py-4 text-center text-gray-500">
+                    No employees found
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!-- Distribution Page -->
+      <div id="distribution-page" class="page-content hidden">
+        <h1 class="text-2xl font-bold mb-6">PPE Distribution</h1>
+        <div class="bg-white p-6 rounded-lg shadow">
+          <div id="distribution-form">
+            <!-- Employee Selection -->
+            <div class="mb-6">
+              <label class="block text-gray-700 text-sm font-medium mb-2" for="employee-select">
+                Select Employee *
+              </label>
+              <div class="relative">
+                <input type="text" id="employee-select" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Search employee by name or ID...">
+                <div id="employee-dropdown" class="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg hidden">
+                  <ul id="employee-list" class="max-h-60 overflow-y-auto py-1">
+                    <!-- Employee options will be populated here -->
+                    <li class="px-4 py-2 hover:bg-blue-100 cursor-pointer">No employees found</li>
+                  </ul>
+                </div>
+              </div>
+              <div id="selected-employee" class="mt-2 hidden">
+                <div class="bg-blue-50 p-3 rounded-md flex justify-between items-center">
+                  <div>
+                    <span id="selected-employee-name" class="font-semibold"></span>
+                    <span class="text-gray-600 text-sm block">
+                      <span id="selected-employee-dept"></span> | ID: <span id="selected-employee-id"></span>
+                    </span>
+                  </div>
+                  <button id="change-employee" class="text-blue-600 hover:text-blue-800 text-sm">
+                    Change
+                  </button>
+                </div>
+              </div>
+            </div>
+            
+            <!-- PPE Item Selection -->
+            <div class="mb-6">
+              <label class="block text-gray-700 text-sm font-medium mb-2">
+                Select PPE Items to Distribute *
+              </label>
+              <div id="ppe-items-container" class="border border-gray-300 rounded-md p-4">
+                <div id="no-items-message" class="text-center text-gray-500 py-4">
+                  No inventory items available for distribution
+                </div>
+                <div id="ppe-items-list" class="space-y-4">
+                  <!-- PPE items will be populated here -->
+                </div>
+              </div>
+            </div>
+            
+            <!-- Form Actions -->
+            <div class="mt-6 flex justify-end">
+              <button id="distribute-btn" class="bg-blue-600 hover:bg-blue-700 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center">
+                <span id="distribute-btn-text">Distribute PPE</span>
+                <span id="distribute-spinner" class="ml-2 hidden">
+                  <i class="fas fa-spinner fa-spin"></i>
+                </span>
+              </button>
+            </div>
+          </div>
+          
+          <!-- Distribution Confirmation Summary -->
+          <div id="distribution-summary" class="hidden distribution-summary">
+            <h3 class="text-lg font-semibold text-green-700 mb-4">
+              <i class="fas fa-check-circle mr-2"></i> Distribution Completed
+            </h3>
+            <div class="mb-4">
+              <h4 class="font-medium mb-2">Employee:</h4>
+              <p id="summary-employee" class="ml-4"></p>
+            </div>
+            <div class="mb-4">
+              <h4 class="font-medium mb-2">Items Distributed:</h4>
+              <ul id="summary-items" class="ml-4 space-y-1">
+                <!-- Summary items will be populated here -->
+              </ul>
+            </div>
+            <div class="mt-6">
+              <button id="start-over-btn" class="bg-green-600 hover:bg-green-700 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
+                Start New Distribution
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Notifications Settings Page -->
+      <div id="notifications-page" class="page-content hidden">
+        <h1 class="text-2xl font-bold mb-6">Notification Settings</h1>
+        <div class="bg-white p-6 rounded-lg shadow">
+          <form id="notifications-form">
+            <div class="mb-6">
+              <label class="block text-gray-700 text-sm font-medium mb-2" for="email-recipients">
+                Low Stock Email Recipients *
+              </label>
+              <p class="text-sm text-gray-500 mb-2">Enter email addresses separated by commas</p>
+              <textarea id="email-recipients" rows="4" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="example@company.com, manager@company.com"></textarea>
+            </div>
+            <div class="mb-6">
+              <label class="block text-gray-700 text-sm font-medium mb-2" for="default-threshold">
+                Global Default Threshold *
+              </label>
+              <p class="text-sm text-gray-500 mb-2">Minimum stock level before triggering alerts (can be overridden per item)</p>
+              <input type="number" id="default-threshold" min="1" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="10">
+            </div>
+            <div class="mt-6 flex justify-end">
+              <button type="submit" id="save-notifications-btn" class="bg-blue-600 hover:bg-blue-700 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 flex items-center">
+                <span>Save Settings</span>
+                <span id="notifications-spinner" class="ml-2 hidden">
+                  <i class="fas fa-spinner fa-spin"></i>
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+        
+        <div class="mt-8">
+          <h2 class="text-xl font-semibold mb-4">Scheduled Tasks</h2>
+          <div class="bg-white p-6 rounded-lg shadow">
+            <div class="border-l-4 border-blue-500 pl-4 py-2">
+              <h3 class="font-medium text-gray-800">Stock Level Check</h3>
+              <p class="text-gray-600 mb-2">Runs daily at 8:00 AM UTC</p>
+              <p class="text-sm text-gray-500">Automatically checks inventory levels against thresholds and sends email alerts for items below threshold.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- ... rest of code ... -->
+    </div>
+  </div>
+  <!-- Modals and Scripts -->
+  <div id="inventory-modal" class="fixed inset-0 flex items-center justify-center z-50 hidden">…</div>
+  <div id="employee-modal" class="fixed inset-0 flex items-center justify-center z-50 hidden">
+    <div class="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75"></div>
+    <div class="bg-white rounded-lg overflow-hidden shadow-xl transform transition-all max-w-lg w-full mx-4">
+      <div class="px-6 py-4 bg-gray-50 flex justify-between items-center">
+        <h3 id="employee-modal-title" class="text-lg font-semibold text-gray-900">Add New Employee</h3>
+        <button id="close-employee-modal" class="text-gray-400 hover:text-gray-500">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <form id="employee-form" class="p-6">
+        <input type="hidden" id="employee-id">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="block text-gray-700 text-sm font-medium mb-2" for="employee-firstName">
+              First Name *
+            </label>
+            <input required type="text" id="employee-firstName" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Enter first name">
+          </div>
+          <div>
+            <label class="block text-gray-700 text-sm font-medium mb-2" for="employee-surname">
+              Surname *
+            </label>
+            <input required type="text" id="employee-surname" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Enter surname">
+          </div>
+        </div>
+        <div class="mb-4">
+          <label class="block text-gray-700 text-sm font-medium mb-2" for="employee-department">
+            Department *
+          </label>
+          <select required id="employee-department" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+            <option value="">Select department</option>
+            <option value="Production">Production</option>
+            <option value="Maintenance">Maintenance</option>
+            <option value="Laboratory">Laboratory</option>
+            <option value="Warehouse">Warehouse</option>
+            <option value="Shipping">Shipping</option>
+            <option value="Administration">Administration</option>
+          </select>
+        </div>
+        <div class="mb-4">
+          <label class="block text-gray-700 text-sm font-medium mb-2" for="employee-number">
+            Employee Number *
+          </label>
+          <input required type="text" id="employee-number" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Enter employee number">
+        </div>
+        <div class="mb-4">
+          <label class="block text-gray-700 text-sm font-medium mb-2" for="employee-email">
+            Email Address *
+          </label>
+          <input required type="email" id="employee-email" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Enter email address">
+        </div>
+        <div class="mb-4">
+          <label class="block text-gray-700 text-sm font-medium mb-2" for="employee-contactNumber">
+            Contact Number *
+          </label>
+          <input required type="text" id="employee-contactNumber" class="w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="Enter contact number">
+        </div>
+        <div class="mt-6 flex justify-end">
+          <button type="button" id="cancel-employee-btn" class="mr-3 bg-white py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+            Cancel
+          </button>
+          <button type="submit" id="save-employee-btn" class="bg-blue-600 hover:bg-blue-700 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+            Save Employee
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="delete-modal" class="fixed inset-0 flex items-center justify-center z-50 hidden">…</div>
+  <div id="toast" class="toast hidden">…</div>
+  
+</body>
+</html>
+
+<script>
+  // Wait for DOM to be fully loaded
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialize data from localStorage or create default values
+    initializeData();
+    
+    // Set up event listeners for distribution page
+    setupDistributionPage();
+    
+    // Set up event listeners for notifications page
+    setupNotificationsPage();
+    
+    // Update statistics and charts
+    updateStatistics();
+    
+    // Hook into Time-triggered Loop
+    checkStockLevels();
+  });
+  
+  // Initialize data from localStorage
+  function initializeData() {
+    // Initialize inventory
+    if (!localStorage.getItem('inventory')) {
+      localStorage.setItem('inventory', JSON.stringify([]));
+    }
+    
+    // Initialize employees
+    if (!localStorage.getItem('employees')) {
+      localStorage.setItem('employees', JSON.stringify([]));
+    }
+    
+    // Initialize distributions
+    if (!localStorage.getItem('distributions')) {
+      localStorage.setItem('distributions', JSON.stringify([]));
+    }
+    
+    // Initialize notification settings
+    if (!localStorage.getItem('notificationSettings')) {
+      localStorage.setItem('notificationSettings', JSON.stringify({
+        recipients: '',
+        defaultThreshold: 10
+      }));
+    }
+  }
+  
+  // Set up distribution page functionality
+  function setupDistributionPage() {
+    const employeeSelect = document.getElementById('employee-select');
+    const employeeDropdown = document.getElementById('employee-dropdown');
+    const employeeList = document.getElementById('employee-list');
+    const selectedEmployee = document.getElementById('selected-employee');
+    const changeEmployee = document.getElementById('change-employee');
+    const distributeBtn = document.getElementById('distribute-btn');
+    const startOverBtn = document.getElementById('start-over-btn');
+    const ppeItemsContainer = document.getElementById('ppe-items-container');
+    const noItemsMessage = document.getElementById('no-items-message');
+    const ppeItemsList = document.getElementById('ppe-items-list');
+    const distributionForm = document.getElementById('distribution-form');
+    const distributionSummary = document.getElementById('distribution-summary');
+    
+    let selectedEmployeeData = null;
+    
+    // Employee search functionality
+    employeeSelect.addEventListener('input', function() {
+      const searchTerm = this.value.toLowerCase();
+      const employees = JSON.parse(localStorage.getItem('employees') || '[]');
+      
+      if (searchTerm.length < 2) {
+        employeeDropdown.classList.add('hidden');
+        return;
+      }
+      
+      const filteredEmployees = employees.filter(emp => 
+        emp.firstName.toLowerCase().includes(searchTerm) || 
+        emp.surname.toLowerCase().includes(searchTerm) || 
+        emp.employeeNumber.toLowerCase().includes(searchTerm)
+      );
+      
+      employeeList.innerHTML = '';
+      
+      if (filteredEmployees.length === 0) {
+        employeeList.innerHTML = '<li class="px-4 py-2 text-gray-500">No employees found</li>';
+      } else {
+        filteredEmployees.forEach(emp => {
+          const li = document.createElement('li');
+          li.className = 'px-4 py-2 hover:bg-blue-100 cursor-pointer';
+          li.textContent = `${emp.firstName} ${emp.surname} (${emp.employeeNumber})`;
+          li.dataset.id = emp.id;
+          li.addEventListener('click', () => selectEmployee(emp));
+          employeeList.appendChild(li);
+        });
+      }
+      
+      employeeDropdown.classList.remove('hidden');
+    });
+    
+    employeeSelect.addEventListener('focus', function() {
+      if (this.value.length >= 2) {
+        employeeDropdown.classList.remove('hidden');
+      }
+    });
+    
+    document.addEventListener('click', function(e) {
+      if (!employeeSelect.contains(e.target)) {
+        employeeDropdown.classList.add('hidden');
+      }
+    });
+    
+    // Select employee function
+    function selectEmployee(employee) {
+      selectedEmployeeData = employee;
+      document.getElementById('selected-employee-name').textContent = `${employee.firstName} ${employee.surname}`;
+      document.getElementById('selected-employee-dept').textContent = employee.department;
+      document.getElementById('selected-employee-id').textContent = employee.employeeNumber;
+      
+      employeeSelect.value = '';
+      employeeDropdown.classList.add('hidden');
+      employeeSelect.classList.add('hidden');
+      selectedEmployee.classList.remove('hidden');
+      
+      loadPPEItems();
+    }
+    
+    // Change employee button
+    changeEmployee.addEventListener('click', function() {
+      selectedEmployeeData = null;
+      selectedEmployee.classList.add('hidden');
+      employeeSelect.classList.remove('hidden');
+      employeeSelect.focus();
+      
+      // Reset PPE selection
+      ppeItemsList.innerHTML = '';
+      noItemsMessage.classList.remove('hidden');
+    });
+    
+    // Load PPE items for selection
+    function loadPPEItems() {
+      const inventory = JSON.parse(localStorage.getItem('inventory') || '[]');
+      
+      ppeItemsList.innerHTML = '';
+      
+      if (inventory.length === 0) {
+        noItemsMessage.classList.remove('hidden');
+        return;
+      }
+      
+      noItemsMessage.classList.add('hidden');
+      
+      inventory.forEach(item => {
+        if (item.quantity > 0) {
+          const itemEl = document.createElement('div');
+          itemEl.className = 'flex items-start space-x-3';
+          itemEl.innerHTML = `
+            <input type="checkbox" id="item-${item.id}" data-id="${item.id}" class="mt-1 ppe-item-checkbox">
+            <div class="flex-1">
+              <label for="item-${item.id}" class="block font-medium">${item.name}</label>
+              <div class="text-sm text-gray-500">${item.type} | ${item.size} | ${item.gender}</div>
+              <div class="mt-2 flex items-center">
+                <label class="text-sm mr-2">Quantity:</label>
+                <input type="number" min="1" max="${item.quantity}" value="1" 
+                  class="w-20 py-1 px-2 border border-gray-300 rounded ppe-item-quantity"
+                  disabled data-id="${item.id}">
+                <span class="ml-2 text-sm text-gray-500">Available: ${item.quantity}</span>
+              </div>
+            </div>
+          `;
+          ppeItemsList.appendChild(itemEl);
+          
+          // Enable/disable quantity input based on checkbox
+          const checkbox = itemEl.querySelector('.ppe-item-checkbox');
+          const quantityInput = itemEl.querySelector('.ppe-item-quantity');
+          
+          checkbox.addEventListener('change', function() {
+            quantityInput.disabled = !this.checked;
+          });
+        }
+      });
+    }
+    
+    // Distribute button click handler
+    distributeBtn.addEventListener('click', function() {
+      // Validate form
+      if (!selectedEmployeeData) {
+        showToast('Please select an employee', 'error');
+        return;
+      }
+      
+      const selectedItems = [];
+      const checkboxes = document.querySelectorAll('.ppe-item-checkbox:checked');
+      
+      if (checkboxes.length === 0) {
+        showToast('Please select at least one PPE item', 'error');
+        return;
+      }
+      
+      // Collect selected items and quantities
+      checkboxes.forEach(checkbox => {
+        const itemId = checkbox.dataset.id;
+        const quantityInput = document.querySelector(`.ppe-item-quantity[data-id="${itemId}"]`);
+        const quantity = parseInt(quantityInput.value);
+        
+        if (quantity > 0) {
+          selectedItems.push({
+            id: itemId,
+            quantity: quantity
+          });
+        }
+      });
+      
+      if (selectedItems.length === 0) {
+        showToast('Please select valid quantities for items', 'error');
+        return;
+      }
+      
+      // Show loading state
+      distributeBtn.disabled = true;
+      document.getElementById('distribute-spinner').classList.remove('hidden');
+      document.getElementById('distribute-btn-text').textContent = 'Processing...';
+      
+      // Process distribution
+      setTimeout(() => {
+        processDistribution(selectedEmployeeData, selectedItems);
+      }, 1000); // Simulate processing time
+    });
+    
+    // Process the distribution
+    function processDistribution(employee, items) {
+      const inventory = JSON.parse(localStorage.getItem('inventory') || '[]');
+      const distributions = JSON.parse(localStorage.getItem('distributions') || '[]');
+      
+      // Create distribution record
+      const distributionRecord = {
+        id: generateId(),
+        employeeId: employee.id,
+        employeeName: `${employee.firstName} ${employee.surname}`,
+        employeeNumber: employee.employeeNumber,
+        department: employee.department,
+        email: employee.email,
+        date: new Date().toISOString(),
+        items: []
+      };
+      
+      // Update inventory and build distribution items
+      items.forEach(item => {
+        const inventoryItem = inventory.find(i => i.id === item.id);
+        if (inventoryItem) {
+          // Deduct quantity from inventory
+          inventoryItem.quantity -= item.quantity;
+          
+          // Add item details to distribution record
+          distributionRecord.items.push({
+            id: inventoryItem.id,
+            name: inventoryItem.name,
+            type: inventoryItem.type,
+            size: inventoryItem.size,
+            gender: inventoryItem.gender,
+            quantity: item.quantity
+          });
+        }
+      });
+      
+      // Save updated inventory
+      localStorage.setItem('inventory', JSON.stringify(inventory));
+      
+      // Add distribution record
+      distributions.push(distributionRecord);
+      localStorage.setItem('distributions', JSON.stringify(distributions));
+      
+      // Send email notification using Magic Loop
+      sendDistributionEmail(distributionRecord, employee.email);
+      
+      // Show distribution summary
+      showDistributionSummary(distributionRecord);
+      
+      // Update statistics
+      updateStatistics();
+    }
+    
+    // Show distribution summary
+    function showDistributionSummary(distribution) {
+      const summaryEmployee = document.getElementById('summary-employee');
+      const summaryItems = document.getElementById('summary-items');
+      
+      // Set employee info
+      summaryEmployee.textContent = `${distribution.employeeName} (${distribution.employeeNumber}) - ${distribution.department}`;
+      
+      // Set items
+      summaryItems.innerHTML = '';
+      distribution.items.forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = `${item.name} (${item.type}, ${item.size}) - Quantity: ${item.quantity}`;
+        summaryItems.appendChild(li);
+      });
+      
+      // Hide form, show summary
+      distributionForm.classList.add('hidden');
+      distributionSummary.classList.remove('hidden');
+      
+      // Reset button state
+      distributeBtn.disabled = false;
+      document.getElementById('distribute-spinner').classList.add('hidden');
+      document.getElementById('distribute-btn-text').textContent = 'Distribute PPE';
+      
+      // Show success toast
+      showToast('PPE distribution completed successfully', 'success');
+    }
+    
+    // Start over button
+    startOverBtn.addEventListener('click', function() {
+      // Reset the form
+      selectedEmployeeData = null;
+      selectedEmployee.classList.add('hidden');
+      employeeSelect.classList.remove('hidden');
+      ppeItemsList.innerHTML = '';
+      noItemsMessage.classList.remove('hidden');
+      
+      // Hide summary, show form
+      distributionSummary.classList.add('hidden');
+      distributionForm.classList.remove('hidden');
+    });
+  }
+  
+  // Set up notifications page functionality
+  function setupNotificationsPage() {
+    const notificationsForm = document.getElementById('notifications-form');
+    const emailRecipients = document.getElementById('email-recipients');
+    const defaultThreshold = document.getElementById('default-threshold');
+    const saveBtn = document.getElementById('save-notifications-btn');
+    
+    // Load existing settings
+    const settings = JSON.parse(localStorage.getItem('notificationSettings') || '{}');
+    emailRecipients.value = settings.recipients || '';
+    defaultThreshold.value = settings.defaultThreshold || 10;
+    
+    // Save settings
+    notificationsForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      // Show loading state
+      saveBtn.disabled = true;
+      document.getElementById('notifications-spinner').classList.remove('hidden');
+      
+      // Validate inputs
+      if (!emailRecipients.value.trim()) {
+        showToast('Please enter at least one email recipient', 'error');
+        saveBtn.disabled = false;
+        document.getElementById('notifications-spinner').classList.add('hidden');
+        return;
+      }
+      
+      if (!defaultThreshold.value || defaultThreshold.value < 1) {
+        showToast('Please enter a valid threshold (minimum 1)', 'error');
+        saveBtn.disabled = false;
+        document.getElementById('notifications-spinner').classList.add('hidden');
+        return;
+      }
+      
+      // Save settings to localStorage
+      const settings = {
+        recipients: emailRecipients.value.trim(),
+        defaultThreshold: parseInt(defaultThreshold.value)
+      };
+      
+      setTimeout(() => {
+        localStorage.setItem('notificationSettings', JSON.stringify(settings));
+        
+        // Reset button state
+        saveBtn.disabled = false;
+        document.getElementById('notifications-spinner').classList.add('hidden');
+        
+        // Show success toast
+        showToast('Notification settings saved successfully', 'success');
+      }, 800); // Simulate processing time
+    });
+  }
+  
+  // Update statistics
+  function updateStatistics() {
+    const inventory = JSON.parse(localStorage.getItem('inventory') || '[]');
+    const employees = JSON.parse(localStorage.getItem('employees') || '[]');
+    const distributions = JSON.parse(localStorage.getItem('distributions') || '[]');
+    
+    // Get DOM elements with null checks
+    const statsTotalItemsEl = document.getElementById('stats-total-items');
+    const statsTotalEmployeesEl = document.getElementById('stats-total-employees');
+    const statsTotalDistributionsEl = document.getElementById('stats-total-distributions');
+    const dashboardTotalItemsEl = document.getElementById('dashboard-total-items');
+    const dashboardLowStockEl = document.getElementById('dashboard-low-stock');
+    const dashboardRecentDistributionsEl = document.getElementById('dashboard-recent-distributions');
+    
+    // Update sidebar stats with null checks
+    if (statsTotalItemsEl) statsTotalItemsEl.textContent = inventory.length;
+    if (statsTotalEmployeesEl) statsTotalEmployeesEl.textContent = employees.length;
+    if (statsTotalDistributionsEl) statsTotalDistributionsEl.textContent = distributions.length;
+    
+    // Update dashboard stats with null checks
+    if (dashboardTotalItemsEl) dashboardTotalItemsEl.textContent = inventory.length;
+    
+    const lowStockItems = inventory.filter(item => {
+      const settings = JSON.parse(localStorage.getItem('notificationSettings') || '{}');
+      const threshold = item.threshold || settings.defaultThreshold || 10;
+      return item.quantity <= threshold;
+    });
+    if (dashboardLowStockEl) dashboardLowStockEl.textContent = lowStockItems.length;
+    
+    // Calculate recent distributions (last 7 days)
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+    const recentDistributions = distributions.filter(dist => {
+      return new Date(dist.date) >= oneWeekAgo;
+    });
+    if (dashboardRecentDistributionsEl) dashboardRecentDistributionsEl.textContent = recentDistributions.length;
+    
+    // Update dashboard charts if they exist
+    updateDashboardCharts();
+    
+    // Update recent distributions table
+    updateRecentDistributionsTable(recentDistributions);
+  }
+  
+  // Update dashboard charts
+  function updateDashboardCharts() {
+    // This function would update the charts on the dashboard
+    // Implementation depends on how the charts are initially set up
+  }
+  
+  // Update recent distributions table
+  function updateRecentDistributionsTable(recentDistributions) {
+    const tableBody = document.getElementById('recent-distributions-table');
+    if (!tableBody) return;
+    
+    tableBody.innerHTML = '';
+    
+    if (recentDistributions.length === 0) {
+      const row = document.createElement('tr');
+      row.innerHTML = `<td colspan="5" class="py-4 text-center text-gray-500">No recent distributions</td>`;
+      tableBody.appendChild(row);
+      return;
+    }
+    
+    // Sort by date descending
+    recentDistributions.sort((a, b) => new Date(b.date) - new Date(a.date));
+    
+    // Take the first 5 distributions
+    recentDistributions.slice(0, 5).forEach(dist => {
+      const row = document.createElement('tr');
+      const date = new Date(dist.date).toLocaleDateString();
+      const totalQuantity = dist.items.reduce((sum, item) => sum + item.quantity, 0);
+      
+      row.innerHTML = `
+        <td class="py-2 px-4 border-b">${date}</td>
+        <td class="py-2 px-4 border-b">${dist.employeeName}</td>
+        <td class="py-2 px-4 border-b">${dist.department}</td>
+        <td class="py-2 px-4 border-b">${dist.items.length} different items</td>
+        <td class="py-2 px-4 border-b">${totalQuantity}</td>
+      `;
+      tableBody.appendChild(row);
+    });
+  }
+  
+  // Check stock levels - simulates the Time-triggered Loop
+  function checkStockLevels() {
+    console.log('Checking stock levels (simulating 8AM UTC Time-triggered Loop)');
+    
+    const inventory = JSON.parse(localStorage.getItem('inventory') || '[]');
+    const settings = JSON.parse(localStorage.getItem('notificationSettings') || '{}');
+    
+    if (!settings.recipients) {
+      console.log('No recipients configured for low stock alerts');
+      return;
+    }
+    
+    const lowStockItems = inventory.filter(item => {
+      const threshold = item.threshold || settings.defaultThreshold || 10;
+      return item.quantity <= threshold;
+    });
+    
+    if (lowStockItems.length > 0) {
+      // This would normally be handled by the Loop, but we're simulating the call
+      console.log(`${lowStockItems.length} items are below threshold. Email would be sent to ${settings.recipients}`);
+      
+      // In a real implementation, this would be the Loop that sends the email
+      // sendLowStockAlert(lowStockItems, settings.recipients);
+    }
+  }
+  
+  // Helper: Generate unique ID
+  function generateId() {
+    return Date.now().toString(36) + Math.random().toString(36).substr(2);
+  }
+  
+  // Helper: Show toast notification
+  function showToast(message, type = 'success') {
+    const toast = document.getElementById('toast');
+    const toastContent = toast.querySelector('.toast-content') || toast;
+    
+    toastContent.textContent = message;
+    toast.className = `toast ${type === 'success' ? 'bg-green-500' : 'bg-red-500'} text-white p-4 rounded-md shadow-lg`;
+    
+    toast.classList.remove('hidden');
+    
+    setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 3000);
+  }
+  
+  // Simulate Loop: Send distribution email
+  function sendDistributionEmail(distribution, email) {
+    console.log('Distribution email would be sent to:', email);
+    console.log('Distribution details:', distribution);
+    // This function would normally call the Magic Loop API
+  }
+</script>
